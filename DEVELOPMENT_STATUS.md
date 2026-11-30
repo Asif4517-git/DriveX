@@ -1,106 +1,99 @@
-# DriveX 0.1.0 — development status
+# DriveX — Development Status and Honest Capability Summary
 
-## Handling, HUD and environment pass — 2026-11-07
+**Build stage:** local vertical slice
+**Last audited:** 30 November 2026
+**Creator:** Asif Shahrukh Khan — https://asif4517-git.github.io/ · https://www.instagram.com/asif_xrk/ · asifsrk4517@gmail.com
 
-- Reduced peak engine force from 7500 to 3200 and softened throttle application. A horizontal stability assist now applies in proportion to wheel contact during ordinary steering; it is weaker under handbrake, and does not act in the air. Handbrake force was reduced, and combining it with the service brake cannot reduce braking. This is an arcade assist, not validated tire physics; aggressive handbrake use can still produce large slides. The existing speed-sensitive steering curve and Cannon solver remain in place.
-- A flat-road simulation before the change measured up to 12.3 m/s lateral speed during six seconds of steering; the new automated test bounds the same scenario below 3 m/s and checks steering release, smooth acceleration, contacts, airborne gravity, handbrake sliding and combined braking. Historic physics tests that assumed a fixed, very fast acceleration were updated for the deliberately changed acceleration, while turn-radius and rollover checks remain. Real-world subjective handling and all conditions are not verified.
-- HUD speed uses horizontal movement rather than suspension bounce, with a small stop/start hysteresis and no repeated DOM write for an unchanged value. Controls hints use saved bindings. Adjusted small-screen spacing and contrast; free-roam minimap adds a map boundary and shelter landmark. Three generated English junction signs help distinguish grid routes; the map remains a small flat prototype with decorative non-colliding signs.
-- Engine tone mixes softer harmonics and bounded RPM/load/speed targets with slower audio parameter smoothing; the noise loop is longer. Browser audio parameters were observed to remain finite and use smoothing during scripted driving, but audible quality and transitions have not been assessed by a listener. Preview controls, preset messages, import errors and newly generated player names are English; existing saved names remain untouched.
-- Latest typecheck, Pages-base production build and **80 tests across 15 files** pass. The production build in software-rendered Chromium showed 0 km/h with no speed DOM changes over a five-second settled idle sample; acceleration and steering moved the car with four contacts at the sampled endpoint. Desktop and 390×720 HUD screenshots: `verification/handling-desktop.png` and `verification/handling-mobile.png`; sampled HUD panels did not overlap at that size. The preview and home text sampled in the browser were English; no console/page/HTTP errors. A scripted 420 m practice lap completed with no collisions, 11,230 wheel-contact observations over 2,894 samples and minimum up Y 0.99965. The lap and browser pass preceded a final change ensuring combined braking never weakens the service brake; that change is covered by the automated suite but has not been separately browser-driven.
-- Hardware performance, real Windows/GT 710 compatibility, deployed Pages, subjective audio and user handling assessment are still unverified. The automated tests do not prove the game is realistic or that every steering/drift scenario is controlled.
+## Architecture
 
+DriveX retains one authoritative movement solver: `cannon-es` `RaycastVehicle`. The engine, clutch, transmission and tire layers provide torques and contact impulses to that rigid-body simulation; the HUD, camera and audio read the same state. There is no second kinematic speed model.
 
-## Latest visual reconstruction pass — 2026-11-07
+The implementation remains modular across `src/physics`, `src/audio`, `src/render`, `src/world`, `src/track`, `src/input`, `src/storage`, `src/ui` and `src/game`.
 
-**Status: partial, not the requested finished visual reconstruction.** The free-roam map is still a small flat procedural prototype with repeated low-detail buildings; the circuit remains sparse. This pass does not achieve photorealism or a finished Kerala environment. The historical entries below describe earlier milestones and are superseded where they conflict with this section.
+## Implemented driving systems
 
-- Replaced the generated road noise and flat grass with locally bundled Poly Haven CC0 surface maps (asphalt color/normal and leafy grass); added batched shoulders, verandas, columns, varied house colors and a small shelter with collidable posts. Introduced a textured CC0 palm model, loaded asynchronously and instanced, with the old shapes retained as a failure/loading fallback. Palm placement is visual and palms do not have collision bodies. Houses are still simple box/hip-roof procedural shapes, terrain is still flat, and buildings remain repetitive. Attribution and source details are in `ASSET_PROVENANCE.md`.
-- Kept the licensed concept car and physics coupling; its brake-light material now responds to brake/handbrake input. This is emissive visual feedback, not projected headlight illumination. The existing three camera modes now support a saved near/standard/far chase-distance setting. No cockpit, controllable headlights, indicators, weather, day/night, traffic, shops, realistic landscape or new playable modes were added.
-- Four real Low/Medium/High/Ultra driving-render presets control antialiasing, pixel-ratio cap and shadow enablement/size; shadow size is capped by the graphics device limit. These are not a guarantee of performance on any machine. Garage and menu preview renderers have separate settings and do not currently follow the driving preset. No streaming/chunk loading or large-world LOD is implemented.
-- TypeScript check passed, **74 tests across 13 files passed**, and the Pages-base production build passed. The tests include lap progress, wheel contact, collision and transmission regressions, and preset fallback/scaling. Chromium software rendering served the built `/DriveX/` path and loaded the model, palm and textures with HTTP 200 and no page/console/HTTP errors. `verification/rebuild-{menu,garage,car-closeup,free-roam,bonnet,time-trial}.png` are screenshots from that build. A separate controls test confirmed Ultra and far-camera choices persisted across reload.
-- The scripted free-roam test observed boundary collisions, recovery with four contacts, manual shifting, reverse and clutch input. Software-headless Low measured roughly 3.5 FPS in that run; this is **not** a target-GPU benchmark. A scripted practice-oval lap completed the 420 m distance with zero collisions, minimum up-vector Y 0.99937, and 9,143 accumulated wheel contacts across 2,480 samples; no browser errors. It is not a human driving or handling assessment.
-- Untested: Windows 11 Chrome/Edge on i3-10100/GT 710, real FPS and memory limits, audio quality, human steering feel, all preset GPU combinations, deployed GitHub Pages, full offline install, and comprehensive accessibility. There is no claim that this pass meets the requested final graphics quality. See **Running locally** below for the run commands.
+- Fixed-step stepping with bounded substeps and a frame-time clamp.
+- Engine torque curves, derived power, rotational inertia, idle, limiter, engine braking, start/stop and stall behavior.
+- Progressive clutch coupling, manual/automatic shifting, neutral, reverse, shift interruption and over-rev downshift protection.
+- Connected no-slip relationship between engine RPM, wheel RPM, selected ratio, final drive and road speed.
+- FWD, RWD, AWD and 4X4 axle torque splits.
+- Raycast suspension, speed-sensitive steering, progressive actuator response and rigid-body weight transfer.
+- Per-wheel angular state, slip ratio/angle, combined longitudinal/lateral impulse limit, ABS, traction control and handbrake behavior.
+- Surface grip, rolling resistance and quadratic aerodynamic drag approximations.
+- Collision response, recovery and low-speed brake hold.
 
+### Corrections in the latest pass
 
-This is an early **circuit time-trial prototype**, not the complete DriveX requested. It adapts the MIT Racing Games foundation (see `ASSET_PROVENANCE.md`). LibreCorsa was inspected, but its track-coupled solver and asset restrictions made a wholesale import unsuitable for this small first slice; this project uses only cannon-es RaycastVehicle as the authoritative player-vehicle solver. See `DRIVEX_FOUNDATION_COMPARISON.txt` for the source audit.
+1. **Automatic upshift under clutch slip:** a launch could hold the engine at limiter while the slower gearbox input RPM never met the shift criterion. The shift decision now considers the faster connected clutch side while preserving next-ratio over-rev protection.
+2. **Brake reversal:** the tire brake update could create opposite wheel angular velocity near rest. Braking now removes angular speed only in its current direction and clamps to zero.
+3. **Residual crawl:** when requested brake force can hold the car below 1.6 m/s, the remaining longitudinal velocity and wheel angular speed are removed. Lateral and vertical motion remain with the solver.
 
-## Current milestone — 7 November 2026
+## Vehicles and measured regression traces
 
-This section supersedes the historical notes below.
+The roster contains 17 data-driven simulator archetypes. Three core entries have explicit detailed powertrain profiles:
 
-### Shipped
+- Swift Sport: inline-four, six ratios, detailed torque curve, FWD.
+- BMW M4 Competition: turbo inline-six, eight ratios, AWD.
+- Porsche 911 Carrera S: turbo flat-six, eight ratios, RWD.
 
-- A 3D garage uses the same concept model as driving, with orbit and front/rear/left/right/elevated views, paint and auto/manual selection saved to the existing local settings, and a button to drive. There is **one vehicle**, not a collection or economy.
-- A small **free-roam prototype**: a finite 600 m × 600 m procedural road grid with nine junctions, lane markings and crossings, simple houses with collision, palms, decorative streetlights, a minimap and recovery onto left-side lanes. It is not a realistic or geographically accurate Kerala map. There is no traffic, signals, pedestrians or city-scale streaming.
-- A 420 m Practice Oval time-trial circuit; corrected lap progress to subtract reverse movement rather than allowing oscillation to accumulate distance.
-- Fixed a critical Cannon integration issue: calling `updateWheelTransform()` for rendering cleared `isInContact`, so the next update could lose contact-sensitive stability/suspension logic. Wheel transform reads now preserve the contact flag; a regression test covers it. Reverse has a dedicated approximate ratio, auto-shifting is inhibited while reversing or disengaged, and drive torque ramps back in after a shift. Added a third, bonnet-height driving view. These are still game-physics approximations, not certified realism.
-- Car and track geometry/material disposal on navigation and garage orbit; scene reuse avoids rebuilding the car for paint adjustments. Track surface texture remains shared.
+Flat-world 60 Hz integration regression traces:
 
-### Actual verification
+- Swift: 0–60 km/h in 5.25 s; 0–100 km/h in 9.63 s.
+- BMW M4: 0–60 km/h in 2.45 s; 0–100 km/h in 4.52 s.
+- Porsche 911: 0–60 km/h in 2.83 s; 0–100 km/h in 4.88 s.
 
-- Production build served locally at `/DriveX/`. Typecheck passed, production build passed and **73 automated tests** passed across 12 files (including world recovery, wheel contacts, lap anti-oscillation and drivetrain tests). The minimum preset-length test was updated to admit the deliberate 420 m oval.
-- On the practice oval, a scripted keyboard driver in software-rendered headless Chromium completed a full lap and showed the results screen. It used an opt-in read-only `?diagnostics=1` telemetry view for steering decisions; this is automated gameplay, not a human handling assessment. In the recorded run, 420 m was completed in 3:36.97 wall time with no collision events, wheel contacts mostly present and minimum up-vector Y approximately 0.9994. Because the software-rendered sandbox was slow and the simulation caps per-frame delta, this is not a real-world lap-time or performance claim.
-- Production-browser free-roam test: spawned on a road with four wheel contacts; clutch + reverse held at 0 km/h; reverse drove to the boundary and produced collision events; R recovered onto a road with four contacts; manual shift to second and the bonnet camera were exercised. No page, console or HTTP asset errors were observed in that run. Screenshots: `verification/free-roam.png`, `verification/free-roam-collision.png`, `verification/bonnet.png`, `verification/lap-test.png` and `verification/garage-*.png`.
-- Garage paint and transmission values survived a reload and the selected transmission appeared in the game. Front/rear/both sides/elevated views were captured in headless Chromium. The visual result and wheel alignment still require human inspection during real driving.
-- One 5-second sample in the software-rendered sandbox at 900×560 on Low was approximately **4.5 FPS**. This is an environment-specific headless software result, **not** a GT 710/Windows/Chrome benchmark or a prediction of hardware performance. No deployed GitHub Pages URL, human gameplay session, audible sound quality, AI traffic/racing, or target-PC compatibility has been verified.
+All three upshifted beyond first, retained four wheel contacts and passed the braking threshold. These figures are simulator measurements used to catch regressions. They are not claims of validated real-world performance.
 
-### Still incomplete
+Displayed mass, torque and gear-count values for these three vehicles now match the detailed runtime data. Other roster values remain simulator tuning and need exact variant/year provenance before any factual marketing use.
 
-Kerala-scale detailed environment and terrain, traffic AI and left-hand rule enforcement, road signals, opponents and race positions, garage collection/economy/upgrades, drag and rally, weather, ambient audio, individual graphics controls, full drivetrain and driving-assist realism, performance optimization and hardware testing. The present village is an early blockout and the garage contains only the one licensed car.
+## Audio
 
-## Historical status (earlier builds)
+The Web Audio system is generated at runtime and uses drivetrain RPM/load directly. It provides inline-three, inline-four, inline-six, flat-six, V6, V8, V10, V12 and electric profiles; exhaust periodic waves; intake, transmission and turbo layers; generated road, wind and skid noise; starter, ignition, stop, shift, turbo release, horn and impact events; smooth parameter transitions; compression; and cockpit low-pass filtering.
 
-## Visual and handling update — 6 November 2026
+No sampled RealShift audio or commercial-game recordings are included. A documented human listening/mix review remains outstanding.
 
-The earlier status below records the first slice; this section supersedes it where different.
+## Graphics, world and cameras
 
-### Audit priorities and changes
+- WebGL2 via Three.js, ACES tone mapping, environment lighting, PBR-style procedural vehicle materials, shadows and headlights.
+- Instanced vegetation, structures, road markings, barriers and proving-ground props.
+- Procedural canvas surfaces; no absent external texture file is claimed as active.
+- Fictional Kerala-inspired free-roam road grid, terrain district, homes, palms and highway furniture.
+- Proving ground with skidpad, 2.4 km straight and obstacle/braking area.
+- Circuit generation, timing, penalties and local records.
+- Chase, close chase, bonnet, bumper and cockpit cameras with damping, clipping raycast for chase views and speed-sensitive field of view.
 
-1. **Preview / startup:** Vite was responding on 5173, but its prior preview attachment had gone stale. It was restarted as a managed preview. Startup now waits for track initialization, avoids a costly unnecessary GLB export, handles storage initialization errors, and prevents a disposed page from starting a second WebGL preview.
-2. **Vehicle and scene:** The Kenney truck was replaced in play with an adapted CC BY 4.0 Car Concept by Eric Chadwick / Darmstadt Graphics Group, based on Unity Fan's CC0 work. License-plate and steering-emblem nodes were removed. Wheels are separate meshes driven by Cannon transforms. Glass is simplified to avoid expensive transmission passes. See `ASSET_PROVENANCE.md`; the original truck remains in the repository. The 12 MB model and simple procedural surroundings still need further optimization and art work.
-3. **Driving feel:** The audit found full keyboard steering was arbitrarily cutting drive force by 45%, steering while coasting engaged heavy braking, reverse-turning boosted drive to all wheels, and the clutch did not cut reverse drive. Removed those discontinuities, used speed-sensitive steering in reverse, made S brake only and Z reverse, and added a smoothed speed-sensitive chase camera and focus-loss key clearing. These are targeted changes, not proof of realistic handling. Automated physics tests were adjusted where they explicitly required the old reverse boost / speed behavior, and two regressions for steering power and reverse clutch were added. The existing physics solver and collision bodies were retained.
-4. **Presentation:** New menu and telemetry HUD, improved edge lines, asphalt texture, muted concrete barriers and instanced palms. This remains a sparse, generated circuit—not a Kerala open world. Settings now expose working separate engine and tire/collision levels; the old engine slider had not been connected to the audio graph.
+The world is a compact vertical slice, not a production open world. Vehicle exteriors are stylized procedural archetypes; there is no production cockpit interior. Photorealism is not claimed.
 
-### Latest verification
+## Interface and persistence
 
-- Typecheck and production build passed; 65 tests passed across 11 files. Existing collision tests passed but this is not a human validation of collision feel.
-- Headless Chromium, software rendering, served actual production files at `/DriveX/`: no page, console or failed HTTP errors. Scripted driving showed acceleration, steering input, braking to 0 without unwanted reverse, dedicated reverse with R shown, manual toggle/shift, reset, camera toggle and pause/resume. A further steering/collision attempt did **not** observe a collision-flash event; browser collision behavior is not verified by that attempt. Automatic upshift is unit-tested, not proven by a full real drive.
-- Settings values and keybinding conflict/persistence were checked across reloads. AudioContext reached `running` and audio volume values persist; actual audible quality, channel balance and audible volume changes were **not** tested. `verification/` holds browser screenshots of menu, gameplay, moving view, second camera and settings; there is no separate garage screen yet.
-- No GPU/GT 710 benchmark, realistic handling assessment, full lap, multiplayer/AI race, weather, deployed GitHub Pages URL or offline caching was verified.
+- Cinematic command-center menu, 3D procedural showroom, garage, settings, circuits, credits, pause and result screens.
+- Compact metallic-black/red creator card appears only on the main menu and links securely to the verified creator email, Instagram and portfolio.
+- HUD includes speed, connected RPM, gear, transmission mode, shift bar, throttle/brake, assists, timer, minimap, telemetry and proving-ground zone controls.
+- Narrow-screen HUD hides lower-priority map/telemetry controls to preserve the road view.
+- Local persistence covers vehicle, paint, upgrades, transmission, controls, graphics, camera, audio, road/time settings and records.
 
-### Remaining highest priorities
+## Performance scaling
 
-Connected Kerala-inspired open world, left-side traffic/signals, opponents and race management, proper garage/dealership, additional cars, rally and drag, richer roadside assets, actual weather, environment audio, thorough audio and human playtesting, physically calibrated drivetrain/handling, further rendering and asset optimization. Disabled mode labels are informative, not playable modes. The current rendering is improved but not photorealistic, and the car's suspension alignment and collision envelope require further visual/physical tuning.
+Internal preset keys remain backward-compatible (`potato`, `low`, `medium`, `high`, `ultra`), while the visible labels use **Minimum, Low, Medium, High and Ultra**. The tiers change pixel ratio, antialiasing, shadows, shadow size, draw distance and vegetation density. Adaptive resolution can lower pixel ratio when sustained frame rate falls below its threshold and recover it when stable.
 
-## Running locally
+The stated i3-10100 / GT 710 system has not been tested by this session. No target-hardware FPS claim is made. Software-WebGL browser measurements are recorded only as smoke-test evidence.
 
-Requires Node 22 and pnpm 11.17.0. From the repository root:
+## Verification status
 
-```sh
-corepack enable
-pnpm install --frozen-lockfile
-pnpm dev --host 0.0.0.0
-```
+Final verification for this pass completed successfully:
 
-Open the URL printed by Vite in a desktop browser. Alternatively, build with `pnpm build` and serve `dist` with a static HTTP server. For the GitHub Pages subpath, build with `GITHUB_REPOSITORY=Asif4517-git/DriveX pnpm build`. The included Actions workflow is configured for Pages on main or manual dispatch; Pages must be enabled/configured in the repository. **It has not been deployed or verified on GitHub Pages.**
+- `npm run typecheck` passed.
+- Full Vitest run passed 98/98 tests across 17 files.
+- `npm run build` passed; the single-file production output was 1,241.14 kB (341.78 kB gzip).
+- Focused transmission/integration run passed 8/8 tests with the benchmark traces above.
+- The Playwright production journey passed menu links/visibility, garage selection, persistent settings, engine stop/restart and audio initialization, automatic acceleration/upshift, braking, reverse, recovery, manual neutral/clutch launch, five-camera cycling through cockpit, horn, lights, pause, free-roam startup and responsive 390 px menu layout.
+- Chromium 158 with SwiftShader WebGL completed with zero page, console or HTTP errors. Final screenshots are stored under `verification/final-*.png`.
+- The software renderer measured 7.06 FPS, 133.4 ms median frame time, 150.1 ms p95, 208 draw calls and 55,048 triangles in the sampled free-roam scene. This is a software-rendered smoke-test measurement, not a real GPU or GT 710 benchmark.
 
-## Implemented
+## Licensing and commercial status
 
-- Procedural circuit/time-trial foundation, Cannon collision and vehicle physics, one adapted Car Concept vehicle, chase cameras, timer, penalties, minimap, lap result and locally stored records inherited/adapted from upstream. No claim that a complete lap was manually played in this session.
-- WASD or arrows to drive; S brakes, Z reverses, Space handbrake, C camera, R reset, Escape pause, M toggle transmission, Q/E shift, left Shift clutch. Controls page remaps these actions, checks conflicts and offers individual/all reset; fixed arrow-key alternatives are reserved. Bindings are stored locally and gameplay ignores input/select/textarea targets. Headlights and indicators are not implemented.
-- Simple five-ratio automatic/manual drivetrain: wheel-speed-based RPM, gear-dependent drive force, shift thresholds, clutch disengagement and a rev limiter. It is an approximation, not a validated physical transmission or clutch model.
-- Procedural engine sound reflects speed, RPM and throttle; the existing mute button and engine and tire/collision volume controls are available. Environment and UI audio channels are not yet implemented. Audio has not been audibly verified; playback is subject to browser autoplay rules.
-- Low/medium/high graphics presets alter pixel ratio, antialiasing and shadows, effective on the next session. No performance target has been measured.
-- Home and About pages, creator links, controls, basic local settings, and static Pages build configuration. No backend is required during play; there is no service worker/offline-install guarantee.
+`ASSET_PROVENANCE.md` distinguishes the current procedural runtime from retained repository assets. DriveX 2.0 uses procedural vehicle/world geometry and synthesized audio. The CC0 palm source, Khronos concept GLB and Poly Haven texture files remain distributed from the existing GitHub project, but the current runtime does not load them.
 
-## Verification performed
+Real vehicle names and recognizable design similarity require legal review or replacement with original fictional brands before sale. Dependency notices and every future model, texture, audio file and font must be checked at release time.
 
-- TypeScript typecheck and production build passed (the deprecated chunk setting has been replaced).
-- 65 automated tests passed across 11 files, including three drivetrain unit tests; upstream tests do not establish full interactive play.
-- Headless Chromium with software rendering, serving the actual production build at `/DriveX/`: home, About, asset loading and navigation loaded without browser console/page or HTTP errors. A scripted W press raised displayed speed; pause/resume, reset, manual transmission toggle/shift, keybinding conflict detection and persistence worked. Camera toggle was invoked but not visually compared. A screenshot showed the low-poly vehicle and track. No full lap, race, audible output, human usability or real GPU benchmark was verified.
-- Portfolio link responded; Instagram returned HTTP 403 to the page-fetch tool, so its destination could not be independently verified. Links and safe new-tab attributes were inspected in the DOM. Mail link uses the requested mailto address.
-- No Windows/Chrome/Edge test on the requested i3-10100 / GT 710 machine, no FPS claim, and no deployed Pages verification.
-
-## Major missing work
-
-Kerala-inspired open world, connected left-hand traffic and AI, race countdown/laps/opponents/standings, drag and rally, real vehicle collection, environment/effects/UI audio and separate volumes, comprehensive sound validation, fully validated powertrain and clutch, versioned unified save migration, full graphics tuning and device optimization, robust offline caching, accessible polished in-game menus and settings. Track generation, driving feel, visual wheel alignment and collision behavior still need extensive human playtesting. This prototype should not be marketed as the finished game.
+**Conclusion:** DriveX is a functional, test-backed browser driving-simulator vertical slice. It is not commercially ready. The main release blockers are production vehicle/interior assets, legal clearance, real hardware profiling, human handling/audio review, larger environment/gameplay scope, and full cross-browser/accessibility QA.

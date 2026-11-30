@@ -36,6 +36,7 @@ export class TrackPreview {
   private controls: OrbitControls | null = null;
   private viewMode: PreviewView;
   private readonly sunFollower: SunFollower;
+  private readonly environment: THREE.WebGLRenderTarget | null;
 
   constructor(container: HTMLElement, track: BuiltTrack, carColor: string, options: TrackPreviewOptions = {}) {
     this.container = container;
@@ -53,9 +54,9 @@ export class TrackPreview {
 
     this.scene.add(createSkyDome(1500));
     this.scene.add(new THREE.HemisphereLight(0xbfd9ff, 0x6d7f66, 0.65));
-    const env = bakeEnvironment(this.renderer);
-    if (env) {
-      this.scene.environment = env;
+    this.environment = bakeEnvironment(this.renderer);
+    if (this.environment) {
+      this.scene.environment = this.environment.texture;
       this.scene.environmentIntensity = 0.5;
     }
     this.sunFollower = createSunFollower(this.scene);

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { CAR, TRACK_VERSION } from '../config';
 import { surfaceTexture } from '../track/surface';
 import type { BuiltTrack } from '../track/generator';
+import { addVillageDistrict, villageHeight } from './village-district';
 
 /** A small, connected road-grid playground. This is not a geographically accurate map. */
 export const WORLD_ROADS = [-200, 0, 200] as const;
@@ -11,19 +11,20 @@ export const WORLD_LIMIT = 300;
 export const WORLD_ROAD_WIDTH = 12;
 
 /** Project a recovery point onto a left-hand lane, heading along a cardinal road. */
-export function worldRecovery(x: number, z: number): { x: number; z: number; heading: number } {
+export function worldRecovery(x: number, z: number): { x: number; y: number; z: number; heading: number } {
   const clamp = (n: number) => Math.max(-WORLD_LIMIT + 12, Math.min(WORLD_LIMIT - 12, n));
   let nearestX: number = WORLD_ROADS[0], nearestZ: number = WORLD_ROADS[0];
   for (const road of WORLD_ROADS) {
     if (Math.abs(x - road) < Math.abs(x - nearestX)) nearestX = road;
     if (Math.abs(z - road) < Math.abs(z - nearestZ)) nearestZ = road;
   }
-  return Math.abs(x - nearestX) <= Math.abs(z - nearestZ)
+  const spawn = Math.abs(x - nearestX) <= Math.abs(z - nearestZ)
     ? { x: nearestX + 3, z: clamp(z), heading: 0 }
     : { x: clamp(x), z: nearestZ + 3, heading: Math.PI / 2 };
+  return { ...spawn, y: villageHeight(spawn.x, spawn.z) };
 }
 
-export function buildVillageWorld(): BuiltTrack {
+export function buildVillageWorld(vegetationDensity = 0.75): BuiltTrack {
   const group = new THREE.Group(); group.name = 'village-world';
   const groundMat = new THREE.MeshStandardMaterial({color:0xa3b88c, map:surfaceTexture('grass'), roughness:1});
   const groundVisual = new THREE.Mesh(new THREE.PlaneGeometry(700,700),groundMat);
@@ -64,6 +65,8 @@ export function buildVillageWorld(): BuiltTrack {
   crossings.forEach((cross,i)=>{obj.position.set(cross.x,0.032,cross.z);obj.rotation.set(0,0,0);obj.scale.set(cross.horizontal ? 1 : 3,0.02,cross.horizontal ? 3 : 1);obj.updateMatrix();crosswalks.setMatrixAt(i,obj.matrix);});
   crosswalks.name='junction-crossings'; crosswalks.computeBoundingSphere();group.add(crosswalks);
   const bodies: CANNON.Body[]=[];
+  const surfaces: CANNON.Body[] = [];
+  addVillageDistrict(group, surfaces, vegetationDensity);
   const houses: Array<{x:number;z:number;color:number}> = [];
   for (const x of [-230,-170,-30,30,170,230]) for (const z of [-260,-140,-60,60,140,260]) houses.push({x,z,color:(Math.abs(x+z)%3)});
   const houseGeo=new THREE.BoxGeometry(1,1,1), roofGeo=new THREE.ConeGeometry(1,1,4);
@@ -113,30 +116,29 @@ export function buildVillageWorld(): BuiltTrack {
     const jitter = Math.sin((road+along)*12.9898)*2;
     if (!WORLD_ROADS.some(r=>Math.abs(along-r)<16)) palms.push([road+side*(14+Math.abs(jitter)),along+jitter]);
   }
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14,0.24,7,7),new THREE.MeshStandardMaterial({color:0x70533b,roughness:1}),palms.length);
-  const crowns = new THREE.InstancedMesh(new THREE.SphereGeometry(1,9,6),new THREE.MeshStandardMaterial({color:0x426441,roughness:1}),palms.length);
-  palms.forEach(([x,z],i)=>{obj.position.set(x,3.5,z);obj.rotation.set(0,0,0);obj.scale.set(1,1,1);obj.updateMatrix();trunks.setMatrixAt(i,obj.matrix);obj.position.y=7.2;obj.scale.set(2.3,0.75,2.3);obj.updateMatrix();crowns.setMatrixAt(i,obj.matrix);});
+  const activePalms = palms.filter((_, index) => ((index * 73) % 197) / 197 < Math.min(1, vegetationDensity));
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14,0.24,7,7),new THREE.MeshStandardMaterial({color:0x70533b,roughness:1}),activePalms.length);
+  const frond = new THREE.BufferGeometry();
+  frond.setAttribute('position', new THREE.Float32BufferAttribute([
+    0,0,0, 0.53,0.38,1.1, 0,0.72,1.55, 0,0,0, 0,0.72,1.55, -0.53,0.38,1.1,
+    0,0.72,1.55, 0.53,0.38,1.1, 0,-0.58,3.42, -0.53,0.38,1.1, 0,0.72,1.55, 0,-0.58,3.42,
+  ], 3));
+  frond.computeVertexNormals();
+  const perTree = vegetationDensity < 0.5 ? 5 : 8;
+  const crowns = new THREE.InstancedMesh(frond, new THREE.MeshStandardMaterial({color:0x416a37, roughness:0.87, side:THREE.DoubleSide}), activePalms.length * perTree);
+  activePalms.forEach(([x,z], i) => {
+    const height = 0.82 + (i % 8) * 0.055;
+    const terrain = villageHeight(x,z);
+    obj.position.set(x,terrain + height * 3.5,z); obj.rotation.set(0,0,0); obj.scale.set(1,height,1); obj.updateMatrix(); trunks.setMatrixAt(i,obj.matrix);
+    obj.position.y = terrain + height * 7;
+    for (let leaf = 0; leaf < perTree; leaf++) {
+      obj.rotation.set(0, i * 1.39 + leaf * Math.PI * 2 / perTree, (leaf % 3 - 1) * 0.14);
+      obj.scale.setScalar(height * (0.64 + 0.10 * (leaf % 4)));
+      obj.updateMatrix();
+      crowns.setMatrixAt(i * perTree + leaf,obj.matrix);
+    }
+  });
   trunks.castShadow=true;crowns.castShadow=true;trunks.computeBoundingSphere();crowns.computeBoundingSphere();group.add(trunks,crowns);
-  // Replace temporary silhouettes with the real textured CC0 palm as soon as it is ready.
-  if (typeof document !== 'undefined') {
-    let removed = false;
-    group.addEventListener('removed', () => { removed = true; });
-    const dir = `${import.meta.env.BASE_URL}environment/palm/`;
-    const loader = new THREE.TextureLoader();
-    Promise.all([new OBJLoader().loadAsync(`${dir}palm_tree.obj`), loader.loadAsync(`${dir}diffuse.png`), loader.loadAsync(`${dir}normal.jpg`)]).then(([model, map, normal]) => {
-      if (removed) { map.dispose(); normal.dispose(); model.traverse(o=>{if(o instanceof THREE.Mesh) o.geometry.dispose();}); return; }
-      map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=2;
-      group.addEventListener('removed', () => { map.dispose(); normal.dispose(); });
-      const material = new THREE.MeshStandardMaterial({map, normalMap:normal, alphaTest:0.5, side:THREE.DoubleSide, roughness:0.9});
-      model.traverse(child => {
-        if (!(child instanceof THREE.Mesh)) return;
-        const batch = new THREE.InstancedMesh(child.geometry, material, palms.length); batch.name = 'textured-palms';
-        palms.forEach(([x,z],i)=>{const scale=(7.2+(i%5)*0.55)/439.7393;obj.position.set(x,0,z);obj.rotation.set(0,(i*2.399)% (Math.PI*2),0);obj.scale.setScalar(scale);obj.updateMatrix();batch.setMatrixAt(i,obj.matrix);});
-        batch.castShadow=true;batch.receiveShadow=true;batch.computeBoundingSphere();group.add(batch);
-      });
-      group.remove(trunks,crowns); trunks.geometry.dispose(); crowns.geometry.dispose(); (trunks.material as THREE.Material).dispose(); (crowns.material as THREE.Material).dispose();
-    }).catch(error=>console.error('DriveX: palm asset failed to load',error));
-  }
   // A simple roadside shelter with solid end posts; its open side faces the road.
   const shelter = new THREE.Group(); shelter.name='roadside-shelter';
   const shelterMaterial = new THREE.MeshStandardMaterial({color:0x9eaa9a,roughness:1});
@@ -170,7 +172,27 @@ export function buildVillageWorld(): BuiltTrack {
     obj.position.set(x,0.7,z);obj.rotation.set(0,0,0);obj.scale.set(sx,1.4,sz);obj.updateMatrix();boundary.setMatrixAt(i,obj.matrix);
   });
   boundary.name='world-boundary';boundary.computeBoundingSphere();group.add(boundary);
+
+  // Western Ghats Distant Mountain Range Backdrop for rich environmental depth
+  const peakCount = 28;
+  const peakGeo = new THREE.ConeGeometry(110, 70, 7);
+  const peakMat = new THREE.MeshStandardMaterial({ color: 0x33443c, roughness: 1, flatShading: true });
+  const peaks = new THREE.InstancedMesh(peakGeo, peakMat, peakCount);
+  peaks.name = 'western-ghats-backdrop';
+  for (let i = 0; i < peakCount; i++) {
+    const angle = (i / peakCount) * Math.PI * 2;
+    const dist = 460 + (i % 3) * 55;
+    const hScale = 0.75 + ((i * 7) % 5) * 0.22;
+    obj.position.set(Math.cos(angle) * dist, 24 * hScale - 10, Math.sin(angle) * dist);
+    obj.rotation.set(0, i * 0.8, 0);
+    obj.scale.set(1.2 + (i % 2) * 0.4, hScale, 1.2 + (i % 3) * 0.35);
+    obj.updateMatrix();
+    peaks.setMatrixAt(i, obj.matrix);
+  }
+  peaks.computeBoundingSphere();
+  group.add(peaks);
+
   const points=[new THREE.Vector3(3,0,-260),new THREE.Vector3(3,0,-259),new THREE.Vector3(3,0,-258)];
   const tangents=points.map(()=>new THREE.Vector3(0,0,1));
-  return {meta:{id:'village-world-v1',mode:'simple',presetId:null,seed:91842,createdAt:0,version:TRACK_VERSION},points,tangents,lengths:[0,1,2],totalLength:2,roadWidth:WORLD_ROAD_WIDTH,halfWidths:points.map(()=>WORLD_ROAD_WIDTH/2),barrierHeight:CAR.height,group,physics:{ground,barriers:bodies},barrierAabbs:[],roadGeometry:{positions:[],indices:[]},terrain:null};
+  return {meta:{id:'village-world-v1',mode:'simple',presetId:null,seed:91842,createdAt:0,version:TRACK_VERSION},points,tangents,lengths:[0,1,2],totalLength:2,roadWidth:WORLD_ROAD_WIDTH,halfWidths:points.map(()=>WORLD_ROAD_WIDTH/2),barrierHeight:CAR.height,group,physics:{ground,surfaces,barriers:bodies},barrierAabbs:[],roadGeometry:{positions:[],indices:[]},terrain:null};
 }

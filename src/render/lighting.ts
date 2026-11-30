@@ -15,12 +15,12 @@ export const SKY_GROUND = 0x87a86d;
 export const SUN_OFFSET = new THREE.Vector3(120, 180, 80);
 
 /** 彩色顶点：按球面 y 从地平线色渐变到天顶色（下半球向地面色） */
-function domeColors(geometry: THREE.BufferGeometry): THREE.BufferAttribute {
+function domeColors(geometry: THREE.BufferGeometry, timeOfDay: string): THREE.BufferAttribute {
   const pos = geometry.getAttribute('position');
   const colors = new Float32Array(pos.count * 3);
-  const top = new THREE.Color(SKY_TOP);
-  const horizon = new THREE.Color(SKY_HORIZON);
-  const ground = new THREE.Color(SKY_GROUND);
+  const top = new THREE.Color(timeOfDay === 'night' ? 0x081323 : timeOfDay === 'sunset' ? 0x435981 : SKY_TOP);
+  const horizon = new THREE.Color(timeOfDay === 'night' ? 0x263650 : timeOfDay === 'sunset' ? 0xe9ad82 : SKY_HORIZON);
+  const ground = new THREE.Color(timeOfDay === 'night' ? 0x141e1f : timeOfDay === 'sunset' ? 0x6a6556 : SKY_GROUND);
   const c = new THREE.Color();
   const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
@@ -40,9 +40,9 @@ function domeColors(geometry: THREE.BufferGeometry): THREE.BufferAttribute {
 }
 
 /** 天空穹顶：内置 MeshBasicMaterial（自带色调映射与 sRGB 输出链路），不受雾影响 */
-export function createSkyDome(radius = 1500): THREE.Mesh {
+export function createSkyDome(radius = 1500, timeOfDay = 'day'): THREE.Mesh {
   const geometry = new THREE.SphereGeometry(radius, 96, 48);
-  geometry.setAttribute('color', domeColors(geometry));
+  geometry.setAttribute('color', domeColors(geometry, timeOfDay));
   const material = new THREE.MeshBasicMaterial({
     vertexColors: true,
     side: THREE.BackSide,
@@ -66,17 +66,17 @@ export function applyColorPipeline(renderer: THREE.WebGLRenderer): void {
 }
 
 /** 从天空穹顶烘 PMREM 环境贴图：给车身金属材质真实的天光反射（需 WebGL 上下文，仅浏览器） */
-export function bakeEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture | null {
+export function bakeEnvironment(renderer: THREE.WebGLRenderer, timeOfDay = 'day'): THREE.WebGLRenderTarget | null {
   if (typeof document === 'undefined') return null;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  const dome = createSkyDome(60);
+  const dome = createSkyDome(60, timeOfDay);
   envScene.add(dome);
-  const texture = pmrem.fromScene(envScene, 0.03).texture;
+  const target = pmrem.fromScene(envScene, 0.03);
   pmrem.dispose();
   dome.geometry.dispose();
   (dome.material as THREE.Material).dispose();
-  return texture;
+  return target;
 }
 
 export interface SunFollower {

@@ -1,4 +1,9 @@
-export const defaults = { accelerate: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD', handbrake: 'Space', camera: 'KeyC', reset: 'KeyR', pause: 'Escape', reverse: 'KeyZ', gearUp: 'KeyE', gearDown: 'KeyQ', clutch: 'ShiftLeft', transmission: 'KeyM' } as const;
+export const defaults = {
+  accelerate: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD', handbrake: 'ShiftLeft',
+  camera: 'KeyC', reset: 'KeyR', pause: 'Escape', reverse: 'KeyZ', gearUp: 'ArrowUp',
+  gearDown: 'ArrowDown', clutch: 'Space', transmission: 'KeyM', ignition: 'KeyI',
+  horn: 'KeyH', lights: 'KeyL',
+} as const;
 export type Action = keyof typeof defaults;
 export type Bindings = Record<Action, string>;
 const KEY = 'drivex.controls.v1';
@@ -17,4 +22,7 @@ export function loadBindings(): Bindings {
   } catch { return { ...defaults }; }
 }
 export function saveBindings(bindings: Bindings): void { try { localStorage.setItem(KEY, JSON.stringify(bindings)); } catch { /* storage unavailable */ } }
-export function labelKey(code: string): string { return code.replace(/^Key/, '').replace(/^Digit/, '').replace('Space', 'SPACE').replace('Escape', 'ESC'); }
+export function labelKey(code: string): string {
+  return ({ Space: 'Space', Escape: 'Esc', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' } as Record<string, string>)[code]
+    ?? code.replace(/^Key/, '').replace(/^Digit/, '');
+}

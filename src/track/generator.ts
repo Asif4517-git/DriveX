@@ -29,6 +29,7 @@ export interface BuiltTrack {
   group: THREE.Group;
   physics: {
     ground: CANNON.Body;
+    surfaces?: CANNON.Body[];
     /** 护栏 compound 静态体（每 BARRIER_COLLIDER_GROUP_SIZE 段一个；复杂模式末尾含兜底平面） */
     barriers: CANNON.Body[];
   };

@@ -1,12 +1,41 @@
-# DriveX asset and third-party provenance
+# DriveX — Asset and Third-Party Provenance
 
-- **Racing Games source**: https://github.com/monon98/racing-games, commit e22de885f0f7f305655d148738e033fad345e5a1, copyright 2026 MONON98, MIT. The source has been adapted; retain the full license in `licenses/RACING_GAMES_MIT.txt`.
-- **Vehicle model and palette**: `public/models/vehicle.glb` and `public/models/Textures/colormap.png`, from Kenney's [Starter Kit Racing](https://github.com/KenneyNL/Starter-Kit-Racing), `models/vehicle-truck-yellow.glb` and `models/Textures/colormap.png`. Kenney states its included 3D models are CC0; see the [upstream license section](https://github.com/KenneyNL/Starter-Kit-Racing#license) and https://creativecommons.org/publicdomain/zero/1.0/. Redistribution and modification permitted; attribution not required but appreciated. Model transforms and material tint are adapted at runtime. It is a stylized asset, not a photorealistic branded car.
-- **Three.js and cannon-es**: MIT, installed via npm. Their own notices are in the packages; see https://github.com/mrdoob/three.js/blob/dev/LICENSE and https://github.com/pmndrs/cannon-es/blob/master/LICENSE.
-- Some environment geometry and synthesized audio derive from the MIT Racing Games source. No LibreCorsa car models, tracks or mod sounds are included. No external font files are used.
-- Portfolio and Instagram icons in the interface are inline vector artwork; links identify the developer without claiming sole authorship of upstream code or assets.
-- **Car Concept**: `public/models/concept.glb`, model and textures © 2024 Darmstadt Graphics Group GmbH, by Eric Chadwick, based on “FREE Concept Car 004” by Unity Fan (CC0). Source: [Khronos glTF Sample Assets / CarConcept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept); the uncompressed GLB was obtained from [this distribution](https://github.com/8vdpxdrv4c-dot/car/blob/main/vendor/car/CarConcept.glb). Licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), permitting redistribution and adaptation with attribution; logos and trademarks are excluded. Removed the license plate and steering-wheel emblem nodes and pruned their unused data, repositioned/rescaled and rigged wheels at runtime, tinted paint, and simplified glass transmission. Original license notice: `licenses/CAR_CONCEPT_LICENSE.md`. No endorsement by authors is implied. Original Kenney CC0 truck remains bundled for provenance but is not the main car.
+Last audited: 30 November 2026
 
-- **Village and garage geometry:** original procedural geometry, material colors and lane markings authored for DriveX; the village uses the external assets listed below. No real-world map, brands or trademarks are used.
-- **Palm tree v2**, Yughues / Nobiax: `public/environment/palm/{palm_tree.obj,diffuse.png,normal.jpg}`. Original source https://opengameart.org/content/palm-tree-v2, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), redistribution and adaptation permitted. The files were obtained from https://github.com/tom1935/mobile-webgame-01/tree/364c569c77862b2324ea1207a6994a0c5217a5f9/assets/models/palm-nobiax; see `licenses/PALM_NOBIAX_README.txt` for the included author note. Instanced, scaled and rotated at runtime; maps otherwise unchanged. Attribution is appreciated, not required by CC0.
-- **Asphalt Track**, Dimitrios Savva, https://polyhaven.com/a/asphalt_track; **Leafy Grass** and **Concrete Pavement**, Charlotte Baglioni, https://polyhaven.com/a/leafy_grass and https://polyhaven.com/a/concrete_pavement: CC0 1.0, redistribution and adaptation permitted. `public/environment/surfaces/` contains the 512px WebP derivatives from https://github.com/renecano/Crash_reconstruction_visualization_system/tree/9ccd781d09b3c28b7426efcde6e8ad19e0725f97/apps/web/public/texturas (resized from the Poly Haven 1k maps). DriveX tiles/tints these at runtime. Asphalt color and OpenGL normal, grass color and concrete color are included; concrete is currently bundled but unused. Attribution is not required by CC0.
+This file records what is distributed in the GitHub integration branch and distinguishes retained source assets from active runtime assets.
+
+## Runtime code foundations
+
+- **Racing Games** — https://github.com/monon98/racing-games, commit `e22de885f0f7f305655d148738e033fad345e5a1`, copyright 2026 MONON98, MIT. DriveX began as an adaptation of this project. The full notice is retained at `licenses/RACING_GAMES_MIT.txt`.
+- **three.js 0.187** — MIT. Runtime WebGL2 rendering, materials, loaders, instancing and scene management.
+- **cannon-es 0.20** — MIT. The single authoritative rigid-body and raycast-vehicle solver.
+- **React / React DOM 19** — MIT. Application interface.
+- **Vite** — MIT, with `vite-plugin-singlefile` for the current production bundle.
+- **Tailwind CSS** — MIT.
+- **Lucide** — ISC. Creator-card and interface icons rendered from the package at runtime.
+- **clsx** and **tailwind-merge** — MIT.
+- **Vitest** — MIT, development/test dependency.
+- **Playwright** — Apache-2.0, development/browser-verification dependency.
+
+## Vehicle visuals
+
+- **Current runtime vehicles** — project-authored procedural geometry in `src/car/createCar.ts` and data in `src/car/vehicles.ts`. Bodies, glasshouses, wheels, lamps, mirrors and trim are generated from Three.js primitives and custom buffer geometry. They are stylized archetypes, not exact manufacturer models.
+- **Khronos Car Concept** — `public/models/concept.glb` is retained from the existing GitHub repository with its CC BY 4.0 notice at `licenses/CAR_CONCEPT_LICENSE.md`. No current roster item sets a `glb` path, so DriveX 2.0 does not load or represent it as an active vehicle.
+- **Vehicle trademarks and trade dress** — real model names remain descriptive reference labels in the development roster. There is no manufacturer endorsement. Before sale, replace these labels and any recognizably derivative body design with original fictional branding unless legal review clears their use.
+
+## Environment and texture assets
+
+- **Palm Tree v2 source asset** — `public/environment/palm/{palm_tree.obj,diffuse.png,normal.jpg}`, by Yughues / Nobiax, CC0 1.0. Source: https://opengameart.org/content/palm-tree-v2. Notice: `licenses/PALM_NOBIAX_README.txt`. The current world does not load these files; it renders project-authored instanced trunk and frond geometry.
+- **Surface textures** — the retained Poly Haven WebP files remain under `public/environment/surfaces/`, but the current `src/track/surface.ts` generates asphalt, grass, concrete and asphalt-normal canvases at runtime instead of loading them.
+- **Poly Haven surfaces** — Asphalt Track, Leafy Grass and Concrete Pavement are retained CC0 assets but inactive in the DriveX 2.0 runtime.
+- **World geometry** — Kerala-inspired village, proving ground, circuit scenery, road markings and facility objects are generated procedurally by the project. The environment is fictional and is not a geographically accurate reconstruction.
+
+## Audio, fonts and creator links
+
+- **Audio** — generated at runtime with the Web Audio API using oscillators, synthesized periodic waves and generated noise. No sampled audio or recordings from RealShift or commercial games are included.
+- **Fonts** — system UI and monospace stacks only; no external font files are bundled.
+- **Creator identity** — Asif Shahrukh Khan. Portfolio: https://asif4517-git.github.io/ · Instagram: https://www.instagram.com/asif_xrk/ · Email: asifsrk4517@gmail.com.
+
+## Commercial-use status
+
+The listed software licenses are generally compatible with commercial distribution when their notices and terms are preserved. The present asset set avoids non-commercial media, but this does **not** make the game commercially cleared. Vehicle names, body-design similarity, trademarks, dependency notices, privacy/storage behavior and every future imported asset still require a release-specific legal review.
